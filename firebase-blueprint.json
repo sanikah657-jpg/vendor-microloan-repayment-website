@@ -1,0 +1,662 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile for vendor and customer portal users.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "activePortal": {
+          "type": "string",
+          "enum": ["vendor", "customer"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "activePortal", "createdAt", "updatedAt"]
+    },
+    "VendorProfile": {
+      "title": "VendorProfile",
+      "description": "Small shop vendor profile and late fee policy settings (no personal email PII).",
+      "type": "object",
+      "properties": {
+        "vendorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "shopName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "lateFeeEnabled": {
+          "type": "boolean"
+        },
+        "lateFeeAmount": {
+          "type": "number"
+        },
+        "gracePeriodDays": {
+          "type": "number"
+        },
+        "lateFeePolicyNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "demoSeeded": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "vendorId",
+        "ownerName",
+        "shopName",
+        "category",
+        "phone",
+        "address",
+        "lateFeeEnabled",
+        "lateFeeAmount",
+        "gracePeriodDays",
+        "lateFeePolicyNote",
+        "demoSeeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerRecord": {
+      "title": "CustomerRecord",
+      "description": "Vendor-registered customer record linked to a customer Google account by verified email.",
+      "type": "object",
+      "properties": {
+        "vendorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vendorShopName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "totalCreditGiven": {
+          "type": "number"
+        },
+        "totalRepaid": {
+          "type": "number"
+        },
+        "outstandingBalance": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "vendorId",
+        "vendorShopName",
+        "customerUid",
+        "customerEmail",
+        "name",
+        "phone",
+        "address",
+        "notes",
+        "totalCreditGiven",
+        "totalRepaid",
+        "outstandingBalance",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CreditEntry": {
+      "title": "CreditEntry",
+      "description": "Credit purchase issued by a vendor to a customer with repayment schedule and disclosed late fee.",
+      "type": "object",
+      "properties": {
+        "vendorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vendorShopName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "customerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "initialPayment": {
+          "type": "number"
+        },
+        "principalBalance": {
+          "type": "number"
+        },
+        "amountRepaid": {
+          "type": "number"
+        },
+        "lateFeeAmount": {
+          "type": "number"
+        },
+        "gracePeriodDays": {
+          "type": "number"
+        },
+        "lateFeeApplied": {
+          "type": "boolean"
+        },
+        "lateFeeReason": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "lateFeePolicySnapshot": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "remainingBalance": {
+          "type": "number"
+        },
+        "repaymentFrequency": {
+          "type": "string",
+          "enum": ["one-time", "weekly", "biweekly", "monthly"]
+        },
+        "purchaseDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "partially_paid", "overdue", "paid"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "vendorId",
+        "vendorShopName",
+        "customerId",
+        "customerName",
+        "customerEmail",
+        "customerUid",
+        "items",
+        "totalAmount",
+        "initialPayment",
+        "principalBalance",
+        "amountRepaid",
+        "lateFeeAmount",
+        "gracePeriodDays",
+        "lateFeeApplied",
+        "lateFeeReason",
+        "lateFeePolicySnapshot",
+        "remainingBalance",
+        "repaymentFrequency",
+        "purchaseDate",
+        "dueDate",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Repayment": {
+      "title": "Repayment",
+      "description": "Full or partial repayment submitted by a customer (pending verification) or recorded directly by a vendor.",
+      "type": "object",
+      "properties": {
+        "vendorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vendorShopName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "creditId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "customerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "amount": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cash", "upi", "bank_transfer", "card", "other"]
+        },
+        "referenceNo": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "receiptNumber": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "paymentDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "submittedBy": {
+          "type": "string",
+          "enum": ["vendor", "customer"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending_verification", "verified", "rejected"]
+        },
+        "verifiedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "verifiedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "rejectionReason": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "dedupeKey": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "vendorId",
+        "vendorShopName",
+        "creditId",
+        "customerId",
+        "customerName",
+        "customerEmail",
+        "customerUid",
+        "amount",
+        "paymentMethod",
+        "referenceNo",
+        "receiptNumber",
+        "paymentDate",
+        "notes",
+        "submittedBy",
+        "status",
+        "verifiedBy",
+        "verifiedAt",
+        "rejectionReason",
+        "dedupeKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RepaymentKey": {
+      "title": "RepaymentKey",
+      "description": "Write-once uniqueness sentinel preventing duplicate repayment entries.",
+      "type": "object",
+      "properties": {
+        "vendorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creditId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "repaymentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["vendorId", "creditId", "repaymentId", "createdBy", "createdAt"]
+    },
+    "SaleRecord": {
+      "title": "SaleRecord",
+      "description": "Vendor-private daily cash or credit sale entry.",
+      "type": "object",
+      "properties": {
+        "vendorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "saleType": {
+          "type": "string",
+          "enum": ["cash", "credit"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "customerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "creditId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "saleDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "vendorId",
+        "saleType",
+        "amount",
+        "description",
+        "customerId",
+        "customerName",
+        "creditId",
+        "saleDate",
+        "createdAt"
+      ]
+    },
+    "ExpenseRecord": {
+      "title": "ExpenseRecord",
+      "description": "Vendor-private business expense entry.",
+      "type": "object",
+      "properties": {
+        "vendorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["inventory", "rent", "electricity", "salaries", "transportation", "miscellaneous"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "expenseDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["vendorId", "category", "amount", "description", "expenseDate", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Notification message for a vendor or customer about dues, late fees, or payment verifications.",
+      "type": "object",
+      "properties": {
+        "vendorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientRole": {
+          "type": "string",
+          "enum": ["vendor", "customer"]
+        },
+        "recipientUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "recipientEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "upcoming_due",
+            "overdue",
+            "payment_confirmed",
+            "payment_submitted",
+            "payment_rejected",
+            "late_fee",
+            "credit_recorded"
+          ]
+        },
+        "relatedId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "vendorId",
+        "recipientRole",
+        "recipientUid",
+        "recipientEmail",
+        "title",
+        "message",
+        "type",
+        "relatedId",
+        "read",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles restricted strictly to the owning user."
+    },
+    "/vendors/{vendorId}": {
+      "schema": { "$ref": "#/entities/VendorProfile" },
+      "description": "Shop profile and late fee policy configuration owned by each vendor."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerRecord" },
+      "description": "Customers registered by a vendor and optionally linked to a customer Google account via verified email."
+    },
+    "/credits/{creditId}": {
+      "schema": { "$ref": "#/entities/CreditEntry" },
+      "description": "Credit purchases with balances, schedules, and disclosed late fees."
+    },
+    "/repayments/{repaymentId}": {
+      "schema": { "$ref": "#/entities/Repayment" },
+      "description": "Vendor-recorded and customer-submitted repayments with verification workflow."
+    },
+    "/repaymentKeys/{dedupeKey}": {
+      "schema": { "$ref": "#/entities/RepaymentKey" },
+      "description": "Write-once uniqueness locks preventing duplicate repayment submissions."
+    },
+    "/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/SaleRecord" },
+      "description": "Vendor-private daily cash and credit sales records."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseRecord" },
+      "description": "Vendor-private business expense records."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Alerts for upcoming repayments, overdue balances, late fees, and payment confirmations."
+    }
+  }
+}

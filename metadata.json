@@ -1,0 +1,6 @@
+{
+  "name": "Microloan and Repayment Tracker for Small Vendors",
+  "description": "Dual-dashboard microloan and credit repayment tracker with separate Vendor (green & white) and Customer (blue & white) portals backed by Firebase Firestore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

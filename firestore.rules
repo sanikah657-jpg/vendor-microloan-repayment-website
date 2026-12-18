@@ -1,0 +1,586 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+
+    function userEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0 && val <= 100000000;
+    }
+
+    function isPosNumber(val) {
+      return (val is int || val is float) && val > 0 && val <= 100000000;
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isCustomerOwner(data) {
+      return isEmailVerified() && (
+        (data.customerUid is string && data.customerUid.size() > 0 && data.customerUid == request.auth.uid) ||
+        (data.customerEmail is string && data.customerEmail.size() > 0 && data.customerEmail.lower() == userEmailLower())
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (called on BOTH create and update)
+    // -------------------------------------------------------------------------
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'activePortal', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'phone', 'activePortal', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isStr(data.email, 3, 160)
+        && isStr(data.displayName, 1, 120)
+        && (!('phone' in data) || isStr(data.phone, 0, 24))
+        && data.activePortal in ['vendor', 'customer']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVendor(data, vendorId) {
+      return data.keys().hasAll([
+          'vendorId', 'ownerName', 'shopName', 'category', 'phone', 'address',
+          'lateFeeEnabled', 'lateFeeAmount', 'gracePeriodDays', 'lateFeePolicyNote',
+          'demoSeeded', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'vendorId', 'ownerName', 'shopName', 'category', 'phone', 'address',
+          'lateFeeEnabled', 'lateFeeAmount', 'gracePeriodDays', 'lateFeePolicyNote',
+          'demoSeeded', 'createdAt', 'updatedAt'
+        ])
+        && data.vendorId == vendorId
+        && isValidId(data.vendorId)
+        && isStr(data.ownerName, 1, 120)
+        && isStr(data.shopName, 1, 120)
+        && isStr(data.category, 0, 80)
+        && isStr(data.phone, 0, 24)
+        && isStr(data.address, 0, 250)
+        && data.lateFeeEnabled is bool
+        && isNonNegNumber(data.lateFeeAmount) && data.lateFeeAmount <= 5000
+        && isNonNegNumber(data.gracePeriodDays) && data.gracePeriodDays <= 60
+        && isStr(data.lateFeePolicyNote, 0, 300)
+        && data.demoSeeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll([
+          'vendorId', 'vendorShopName', 'customerUid', 'customerEmail', 'name',
+          'phone', 'address', 'notes', 'totalCreditGiven', 'totalRepaid',
+          'outstandingBalance', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'vendorId', 'vendorShopName', 'customerUid', 'customerEmail', 'name',
+          'phone', 'address', 'notes', 'totalCreditGiven', 'totalRepaid',
+          'outstandingBalance', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.vendorId)
+        && isStr(data.vendorShopName, 1, 120)
+        && isStr(data.customerUid, 0, 128)
+        && isStr(data.customerEmail, 0, 160)
+        && isStr(data.name, 1, 120)
+        && isStr(data.phone, 0, 24)
+        && isStr(data.address, 0, 250)
+        && isStr(data.notes, 0, 300)
+        && isNonNegNumber(data.totalCreditGiven)
+        && isNonNegNumber(data.totalRepaid)
+        && isNonNegNumber(data.outstandingBalance)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCredit(data) {
+      return data.keys().hasAll([
+          'vendorId', 'vendorShopName', 'customerId', 'customerName', 'customerEmail',
+          'customerUid', 'items', 'totalAmount', 'initialPayment', 'principalBalance',
+          'amountRepaid', 'lateFeeAmount', 'gracePeriodDays', 'lateFeeApplied',
+          'lateFeeReason', 'lateFeePolicySnapshot', 'remainingBalance',
+          'repaymentFrequency', 'purchaseDate', 'dueDate', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'vendorId', 'vendorShopName', 'customerId', 'customerName', 'customerEmail',
+          'customerUid', 'items', 'totalAmount', 'initialPayment', 'principalBalance',
+          'amountRepaid', 'lateFeeAmount', 'gracePeriodDays', 'lateFeeApplied',
+          'lateFeeReason', 'lateFeePolicySnapshot', 'remainingBalance',
+          'repaymentFrequency', 'purchaseDate', 'dueDate', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.vendorId)
+        && isStr(data.vendorShopName, 1, 120)
+        && isValidId(data.customerId)
+        && isStr(data.customerName, 1, 120)
+        && isStr(data.customerEmail, 0, 160)
+        && isStr(data.customerUid, 0, 128)
+        && isStr(data.items, 1, 400)
+        && isPosNumber(data.totalAmount)
+        && isNonNegNumber(data.initialPayment)
+        && data.initialPayment <= data.totalAmount
+        && isNonNegNumber(data.principalBalance)
+        && isNonNegNumber(data.amountRepaid)
+        && isNonNegNumber(data.lateFeeAmount) && data.lateFeeAmount <= 5000
+        && isNonNegNumber(data.gracePeriodDays) && data.gracePeriodDays <= 60
+        && data.lateFeeApplied is bool
+        && isStr(data.lateFeeReason, 0, 240)
+        && isStr(data.lateFeePolicySnapshot, 0, 300)
+        && isNonNegNumber(data.remainingBalance)
+        && data.repaymentFrequency in ['one-time', 'weekly', 'biweekly', 'monthly']
+        && isDateString(data.purchaseDate)
+        && isDateString(data.dueDate)
+        && data.status in ['active', 'partially_paid', 'overdue', 'paid']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRepayment(data) {
+      return data.keys().hasAll([
+          'vendorId', 'vendorShopName', 'creditId', 'customerId', 'customerName',
+          'customerEmail', 'customerUid', 'amount', 'paymentMethod', 'referenceNo',
+          'receiptNumber', 'paymentDate', 'notes', 'submittedBy', 'status',
+          'verifiedBy', 'verifiedAt', 'rejectionReason', 'dedupeKey',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'vendorId', 'vendorShopName', 'creditId', 'customerId', 'customerName',
+          'customerEmail', 'customerUid', 'amount', 'paymentMethod', 'referenceNo',
+          'receiptNumber', 'paymentDate', 'notes', 'submittedBy', 'status',
+          'verifiedBy', 'verifiedAt', 'rejectionReason', 'dedupeKey',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.vendorId)
+        && isStr(data.vendorShopName, 1, 120)
+        && isValidId(data.creditId)
+        && isValidId(data.customerId)
+        && isStr(data.customerName, 1, 120)
+        && isStr(data.customerEmail, 0, 160)
+        && isStr(data.customerUid, 0, 128)
+        && isPosNumber(data.amount)
+        && data.paymentMethod in ['cash', 'upi', 'bank_transfer', 'card', 'other']
+        && isStr(data.referenceNo, 0, 80)
+        && isStr(data.receiptNumber, 1, 60)
+        && isDateString(data.paymentDate)
+        && isStr(data.notes, 0, 250)
+        && data.submittedBy in ['vendor', 'customer']
+        && data.status in ['pending_verification', 'verified', 'rejected']
+        && isStr(data.verifiedBy, 0, 128)
+        && isStr(data.verifiedAt, 0, 40)
+        && isStr(data.rejectionReason, 0, 200)
+        && isValidId(data.dedupeKey)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRepaymentKey(data, dedupeKey) {
+      return data.keys().hasAll(['vendorId', 'creditId', 'repaymentId', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['vendorId', 'creditId', 'repaymentId', 'createdBy', 'createdAt'])
+        && isValidId(dedupeKey)
+        && isValidId(data.vendorId)
+        && isValidId(data.creditId)
+        && isValidId(data.repaymentId)
+        && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidSale(data) {
+      return data.keys().hasAll([
+          'vendorId', 'saleType', 'amount', 'description', 'customerId',
+          'customerName', 'creditId', 'saleDate', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'vendorId', 'saleType', 'amount', 'description', 'customerId',
+          'customerName', 'creditId', 'saleDate', 'createdAt'
+        ])
+        && isValidId(data.vendorId)
+        && data.saleType in ['cash', 'credit']
+        && isPosNumber(data.amount)
+        && isStr(data.description, 1, 200)
+        && isStr(data.customerId, 0, 128)
+        && isStr(data.customerName, 0, 120)
+        && isStr(data.creditId, 0, 128)
+        && isDateString(data.saleDate)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['vendorId', 'category', 'amount', 'description', 'expenseDate', 'createdAt'])
+        && data.keys().hasOnly(['vendorId', 'category', 'amount', 'description', 'expenseDate', 'createdAt'])
+        && isValidId(data.vendorId)
+        && data.category in ['inventory', 'rent', 'electricity', 'salaries', 'transportation', 'miscellaneous']
+        && isPosNumber(data.amount)
+        && isStr(data.description, 1, 200)
+        && isDateString(data.expenseDate)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'vendorId', 'recipientRole', 'recipientUid', 'recipientEmail',
+          'title', 'message', 'type', 'relatedId', 'read', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'vendorId', 'recipientRole', 'recipientUid', 'recipientEmail',
+          'title', 'message', 'type', 'relatedId', 'read', 'createdAt'
+        ])
+        && isValidId(data.vendorId)
+        && data.recipientRole in ['vendor', 'customer']
+        && isStr(data.recipientUid, 0, 128)
+        && isStr(data.recipientEmail, 0, 160)
+        && isStr(data.title, 1, 120)
+        && isStr(data.message, 1, 400)
+        && data.type in [
+          'upcoming_due', 'overdue', 'payment_confirmed', 'payment_submitted',
+          'payment_rejected', 'late_fee', 'credit_recorded'
+        ]
+        && isStr(data.relatedId, 0, 128)
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // /users/{userId} - Private PII (Strictly owner-only)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isEmailVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUser(incoming(), userId)
+        && incoming().email.lower() == userEmailLower()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'activePortal', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /vendors/{vendorId} - Shop profile & disclosed late fee policy
+    // -------------------------------------------------------------------------
+    match /vendors/{vendorId} {
+      allow get: if isSignedIn() && isValidId(vendorId);
+      allow list: if isSignedIn() && existing().vendorId == request.auth.uid;
+      allow create: if isEmailVerified()
+        && isValidId(vendorId)
+        && request.auth.uid == vendorId
+        && isValidVendor(incoming(), vendorId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(vendorId)
+        && request.auth.uid == vendorId
+        && isValidVendor(incoming(), vendorId)
+        && incoming().vendorId == existing().vendorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'ownerName', 'shopName', 'category', 'phone', 'address',
+          'lateFeeEnabled', 'lateFeeAmount', 'gracePeriodDays',
+          'lateFeePolicyNote', 'demoSeeded', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /customers/{customerId} - Vendor customers linked by verified email
+    // -------------------------------------------------------------------------
+    match /customers/{customerId} {
+      allow get: if isSignedIn()
+        && isValidId(customerId)
+        && (existing().vendorId == request.auth.uid || isCustomerOwner(existing()));
+      allow list: if isSignedIn()
+        && (
+          existing().vendorId == request.auth.uid ||
+          (isEmailVerified() && (
+            existing().customerUid == request.auth.uid ||
+            existing().customerEmail == userEmailLower()
+          ))
+        );
+      allow create: if isEmailVerified()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && incoming().vendorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/vendors/$(request.auth.uid));
+      allow update: if isEmailVerified()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && incoming().vendorId == existing().vendorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().vendorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'vendorShopName', 'customerUid', 'customerEmail', 'name',
+              'phone', 'address', 'notes', 'totalCreditGiven', 'totalRepaid',
+              'outstandingBalance', 'updatedAt'
+            ]))
+          ||
+          (existing().customerEmail.lower() == userEmailLower()
+            && incoming().customerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['customerUid', 'updatedAt']))
+        );
+      allow delete: if isEmailVerified()
+        && isValidId(customerId)
+        && existing().vendorId == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // /credits/{creditId} - Credit purchases shared between vendor & customer
+    // -------------------------------------------------------------------------
+    match /credits/{creditId} {
+      allow get: if isSignedIn()
+        && isValidId(creditId)
+        && (existing().vendorId == request.auth.uid || isCustomerOwner(existing()));
+      allow list: if isSignedIn()
+        && (
+          existing().vendorId == request.auth.uid ||
+          (isEmailVerified() && (
+            existing().customerUid == request.auth.uid ||
+            existing().customerEmail == userEmailLower()
+          ))
+        );
+      allow create: if isEmailVerified()
+        && isValidId(creditId)
+        && isValidCredit(incoming())
+        && incoming().vendorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/vendors/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/customers/$(incoming().customerId)).data.vendorId == request.auth.uid;
+      allow update: if isEmailVerified()
+        && isValidId(creditId)
+        && isValidCredit(incoming())
+        && existing().vendorId == request.auth.uid
+        && incoming().vendorId == existing().vendorId
+        && incoming().customerId == existing().customerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'customerUid', 'amountRepaid', 'lateFeeApplied', 'lateFeeReason',
+          'remainingBalance', 'status', 'dueDate', 'repaymentFrequency',
+          'items', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /repayments/{repaymentId} - Verification-gated repayments
+    // -------------------------------------------------------------------------
+    match /repayments/{repaymentId} {
+      allow get: if isSignedIn()
+        && isValidId(repaymentId)
+        && (existing().vendorId == request.auth.uid || isCustomerOwner(existing()));
+      allow list: if isSignedIn()
+        && (
+          existing().vendorId == request.auth.uid ||
+          (isEmailVerified() && (
+            existing().customerUid == request.auth.uid ||
+            existing().customerEmail == userEmailLower()
+          ))
+        );
+      allow create: if isEmailVerified()
+        && isValidId(repaymentId)
+        && isValidRepayment(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/repaymentKeys/$(incoming().dedupeKey))
+        && (
+          (incoming().vendorId == request.auth.uid
+            && incoming().submittedBy == 'vendor'
+            && incoming().status in ['verified', 'pending_verification']
+            && getAfter(/databases/$(database)/documents/credits/$(incoming().creditId)).data.vendorId == request.auth.uid)
+          ||
+          (incoming().submittedBy == 'customer'
+            && incoming().status == 'pending_verification'
+            && incoming().verifiedBy == ''
+            && incoming().verifiedAt == ''
+            && incoming().rejectionReason == ''
+            && incoming().customerEmail.lower() == userEmailLower()
+            && get(/databases/$(database)/documents/credits/$(incoming().creditId)).data.customerEmail.lower() == userEmailLower()
+            && get(/databases/$(database)/documents/credits/$(incoming().creditId)).data.vendorId == incoming().vendorId)
+        );
+      allow update: if isEmailVerified()
+        && isValidId(repaymentId)
+        && isValidRepayment(incoming())
+        && existing().vendorId == request.auth.uid
+        && existing().status == 'pending_verification'
+        && incoming().vendorId == existing().vendorId
+        && incoming().creditId == existing().creditId
+        && incoming().customerId == existing().customerId
+        && incoming().amount == existing().amount
+        && incoming().dedupeKey == existing().dedupeKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().status == 'verified'
+            && incoming().verifiedBy == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'verifiedBy', 'verifiedAt', 'updatedAt']))
+          ||
+          (incoming().status == 'rejected'
+            && incoming().verifiedBy == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'verifiedBy', 'verifiedAt', 'rejectionReason', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /repaymentKeys/{dedupeKey} - Atomic uniqueness lock (write-once)
+    // -------------------------------------------------------------------------
+    match /repaymentKeys/{dedupeKey} {
+      allow get, list: if false;
+      allow create: if isEmailVerified()
+        && isValidId(dedupeKey)
+        && isValidRepaymentKey(incoming(), dedupeKey)
+        && (
+          getAfter(/databases/$(database)/documents/credits/$(incoming().creditId)).data.vendorId == request.auth.uid ||
+          isCustomerOwner(get(/databases/$(database)/documents/credits/$(incoming().creditId)).data)
+        );
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /sales/{saleId} - Vendor-private daily cash & credit sales
+    // -------------------------------------------------------------------------
+    match /sales/{saleId} {
+      allow get: if isSignedIn() && isValidId(saleId) && existing().vendorId == request.auth.uid;
+      allow list: if isSignedIn() && existing().vendorId == request.auth.uid;
+      allow create: if isEmailVerified()
+        && isValidId(saleId)
+        && isValidSale(incoming())
+        && incoming().vendorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/vendors/$(request.auth.uid));
+      allow update: if isEmailVerified()
+        && isValidId(saleId)
+        && isValidSale(incoming())
+        && existing().vendorId == request.auth.uid
+        && incoming().vendorId == existing().vendorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['saleType', 'amount', 'description', 'saleDate']);
+      allow delete: if isEmailVerified() && isValidId(saleId) && existing().vendorId == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // /expenses/{expenseId} - Vendor-private business expenses
+    // -------------------------------------------------------------------------
+    match /expenses/{expenseId} {
+      allow get: if isSignedIn() && isValidId(expenseId) && existing().vendorId == request.auth.uid;
+      allow list: if isSignedIn() && existing().vendorId == request.auth.uid;
+      allow create: if isEmailVerified()
+        && isValidId(expenseId)
+        && isValidExpense(incoming())
+        && incoming().vendorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/vendors/$(request.auth.uid));
+      allow update: if isEmailVerified()
+        && isValidId(expenseId)
+        && isValidExpense(incoming())
+        && existing().vendorId == request.auth.uid
+        && incoming().vendorId == existing().vendorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['category', 'amount', 'description', 'expenseDate']);
+      allow delete: if isEmailVerified() && isValidId(expenseId) && existing().vendorId == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // /notifications/{notificationId} - Alerts for vendors & customers
+    // -------------------------------------------------------------------------
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn()
+        && isValidId(notificationId)
+        && (
+          (existing().recipientRole == 'vendor' && existing().vendorId == request.auth.uid) ||
+          (existing().recipientRole == 'customer' && isEmailVerified() && (
+            existing().recipientUid == request.auth.uid ||
+            existing().recipientEmail == userEmailLower()
+          ))
+        );
+      allow list: if isSignedIn()
+        && (
+          (existing().recipientRole == 'vendor' && existing().vendorId == request.auth.uid) ||
+          (existing().recipientRole == 'customer' && isEmailVerified() && (
+            existing().recipientUid == request.auth.uid ||
+            existing().recipientEmail == userEmailLower()
+          ))
+        );
+      allow create: if isEmailVerified()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().createdAt == request.time
+        && (
+          (incoming().vendorId == request.auth.uid)
+          ||
+          (incoming().recipientRole == 'vendor'
+            && incoming().type == 'payment_submitted'
+            && incoming().read == false
+            && get(/databases/$(database)/documents/credits/$(incoming().relatedId)).data.vendorId == incoming().vendorId
+            && get(/databases/$(database)/documents/credits/$(incoming().relatedId)).data.customerEmail.lower() == userEmailLower())
+        );
+      allow update: if isEmailVerified()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+        && (
+          (existing().recipientRole == 'vendor' && existing().vendorId == request.auth.uid) ||
+          (existing().recipientRole == 'customer' && (
+            existing().recipientUid == request.auth.uid ||
+            existing().recipientEmail == userEmailLower()
+          ))
+        );
+      allow delete: if isEmailVerified()
+        && isValidId(notificationId)
+        && (
+          (existing().recipientRole == 'vendor' && existing().vendorId == request.auth.uid) ||
+          (existing().recipientRole == 'customer' && (
+            existing().recipientUid == request.auth.uid ||
+            existing().recipientEmail == userEmailLower()
+          ))
+        );
+    }
+  }
+}
